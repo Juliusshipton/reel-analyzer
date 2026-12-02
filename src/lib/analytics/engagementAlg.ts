@@ -3,32 +3,43 @@ const LIKE_WEIGHT = 1;
 const COMMENT_WEIGHT = 3;
 const ABSOLUTE_MIN_VIEWS = 1000;
 const VIEW_THRESHOLD_FACTOR = 0.1;
+const HALF_LIFE_DAYS = 14;
+const MAX_VIDEO_AGE_DAYS = 21;
+const MS_PER_DAY = 1000 * 60 * 60 * 24
 
 
 export interface EngagementInput {
     views: number;
     likes: number;
     comments: number;
+    publishedOn: Date;
 }
 
 export interface EngagementResult {
     engagementRate: number;
     weightedEngagementScore: number;
+    trendingScore: number;
+    recencyMultiplier: number;
 }
 
 /**
  * Calculates the basic and weighted engagement of a video.
  */
 export function calculateEngagement(
-    video: EngagementInput
+    video: EngagementInput,
+    now: number = Date.now()
 ): EngagementResult {
-    const { views, likes, comments } = video;
+    const { views, likes, comments, publishedOn } = video;
+    const ageInDays = calculateVideoAge(publishedOn, now);
+    const recencyMultiplier = calculateRecencyMultiplier(ageInDays);
 
     // Prevent division by zero
     if (views <= 0) {
         return {
             engagementRate: 0,
-            weightedEngagementScore: 0
+            weightedEngagementScore: 0,
+            trendingScore: 0,
+            recencyMultiplier
         };
     }
 
@@ -43,9 +54,15 @@ export function calculateEngagement(
             (comments * COMMENT_WEIGHT)
         ) / views * 100;
 
+    //Score after factoring in date
+    const trendingScore =
+        weightedEngagementScore * recencyMultiplier;
+
     return {
         engagementRate,
-        weightedEngagementScore
+        weightedEngagementScore,
+        trendingScore: 0,
+        recencyMultiplier
     };
 }
 
@@ -101,13 +118,55 @@ export function filterEligibleVideos<T extends EngagementInput>(
  * too low of view count to then calculate the engagement rate.
  */
 export function analyzeVideos<T extends EngagementInput>(
-    videos: T[]
+    videos: T[],
+    now :number = Date.now()
 ) {
-    const eligibleVideos = filterEligibleVideos(videos);
+    const recentVideos = filterRecentVideos(videos, now)
+    const eligibleVideos = filterEligibleVideos(recentVideos);
 
     return eligibleVideos
         .map(video => ({
             ...video,
-            ...calculateEngagement(video)
+            ...calculateEngagement(video, now)
         }));
+}
+
+/**
+ * Calculates the videos age in days
+ */
+export function calculateVideoAge(
+    publishedOn: Date,
+    now: number = Date.now()
+): number {
+    const publishedTime = publishedOn.getTime();
+
+    // Handle invalid or future dates
+    if (!Number.isFinite(publishedTime) || publishedTime > now) {
+        return Infinity;
+    }
+
+    return (now - publishedTime) / MS_PER_DAY;
+}
+
+/**
+ * Calculates the multiplier for the exponetial decay as a video ages
+ */
+export function calculateRecencyMultiplier(
+    ageInDays: number
+): number {
+    return Math.pow(0.5, ageInDays / HALF_LIFE_DAYS);
+}
+
+/**
+ * Filters out all videos from the list that are older than the constant
+ * MAX_VIDEO_AGE_DAYS.
+ */
+export function filterRecentVideos<T extends EngagementInput>(
+    videos: T[],
+    now: number = Date.now()
+): T[] {
+    return videos.filter(video =>
+        calculateVideoAge(video.publishedOn, now)
+            <= MAX_VIDEO_AGE_DAYS
+    );
 }
