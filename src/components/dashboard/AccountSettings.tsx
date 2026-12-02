@@ -1,20 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { updateUserInfo, updatePassword } from "@/lib/settings/actions";
 
 export function AccountSettings({ userEmail, userName } : { userEmail?: string, userName?: string, }) {
     const [editMode, setEditMode] = useState(false);
     const [passwordWindow, setPasswordWindow] = useState(false);
+    const [isInfoPending, startInfoTransition] = useTransition();
+    const [infoError, setInfoError] = useState<string | null>(null);
+    const [isPasswordPending, startPasswordTransition] = useTransition();
+    const [passwordError, setPasswordError] = useState<string | null>(null);
 
-    function editUserInfo() {
-        // TODO: implement (Task 165)
-    };
+    const submitUserInfo = (formData: FormData) => {
+        startInfoTransition(async () => {
+            try {
+                await updateUserInfo(formData);
+                setEditMode(false);
+            } catch (e) {
+                setInfoError(e instanceof Error ? e.message : "Error");
+            }
+        });
+    }
 
-    function changePassword() {
-        // TODO: implement (Task 165)
-    };
+    const submitPassword = (formData: FormData) => {
+        startPasswordTransition(async () => {
+            try {
+                await updatePassword(formData);
+                setPasswordWindow(false);
+            } catch (e) {
+                setPasswordError(e instanceof Error ? e.message : "Error");
+            }
+        })
+    }
 
-    function forgotPassword() {
+    const forgotPassword = () => {
         // TODO: implement (Task 168)
     }
 
@@ -29,7 +48,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                     </div>
                     <button
                         type="button"
-                        onClick={() => setEditMode(true)}
+                        onClick={() => { setEditMode(true); setInfoError(null); }}
                         disabled={editMode}
                         className="h-9 rounded-md border border-zinc-300 px-3 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                     >
@@ -40,7 +59,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                 {editMode ? (
                     <div className="ml-12 space-y-2">
                         <form
-                            action={editUserInfo}
+                            action={submitUserInfo}
                         >
                             <div className="grid grid-cols-[150px_1fr]">
                                 <span className="py-2 text-sm font-bold text-zinc-700 dark:text-zinc-300">Name</span>
@@ -60,6 +79,16 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                                     defaultValue={userEmail}
                                 />
                             </div>
+
+                            {(infoError) && (
+                                <p
+                                    role="alert"
+                                    className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                                >
+                                    {infoError}
+                                </p>
+                            )}
+
                             <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
@@ -70,9 +99,10 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                                 </button>
                                 <button
                                     type="submit"
+                                    disabled={isInfoPending}
                                     className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
                                 >
-                                    Save Changes
+                                    {isInfoPending ? "Saving..." : "Save Changes"}
                                 </button>
                             </div>
                         </form>
@@ -94,7 +124,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
             <div className="flex flex-wrap items-center gap-4">
                 <button
                     type="button"
-                    onClick={() => setPasswordWindow(true)}
+                    onClick={() => { setPasswordWindow(true); setPasswordError(null); }}
                     className="rounded-xl bg-red-600 px-6 py-3 font-semibold text-white transition hover:bg-red-700"
                 >
                     Change Password
@@ -108,7 +138,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                             Change Password
                         </h3>
                         <form
-                            action={changePassword}
+                            action={submitPassword}
                             className="space-y-4"
                         >
                             <Field 
@@ -129,6 +159,16 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                                 type="password"
                                 autoComplete="new-password"
                             />
+
+                            {(passwordError) && (
+                                <p
+                                role="alert"
+                                className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                                >
+                                    {passwordError}
+                                </p>
+                            )}
+                            
                             <div className="flex items-center justify-between w-full pt-2">
                                 <button 
                                     type="button"
@@ -147,9 +187,10 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                                     </button>
                                     <button
                                         type="submit"
+                                        disabled={isPasswordPending}
                                         className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
                                     >
-                                        Save password
+                                        {isPasswordPending ? "Saving..." : "Save password"}
                                     </button>
                                 </div>
                             </div>
