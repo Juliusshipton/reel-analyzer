@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { getCurrentUserRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 
 const searchCategories = ["Gaming", "Food", "Fitness", "Education"] as const;
@@ -32,14 +33,15 @@ export async function saveAutomatedSearches(input: unknown) {
     return { error: "All four automated searches must be included exactly once." };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getCurrentUserRole();
+  if (!identity) {
     return { error: "You must be signed in to save automated searches." };
   }
+  if (identity.role !== "Admin") {
+    return { error: "Only Admins can update automated search settings." };
+  }
+
+  const supabase = await createClient();
 
   const { error } = await supabase
     .from("automated_search_configs")
