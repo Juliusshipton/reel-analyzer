@@ -50,11 +50,32 @@ export async function updateUserInfo(formData: FormData) {
     const email = String(formData.get("email") || "").trim();
 
     if (!username || !email) {
-        throw new Error("Username and email fields required");
+        throw new Error("All fields required");
     }
 
-    await updateUsername(username);
-    await updateEmail(email);   
+    const { supabase } = await getAuthClient();
+
+    const { data: { user }, } = await supabase.auth.getUser();
+
+    if (!user) { throw new Error("User not recognized.") }
+
+    const { data } = await supabase.from('users').select('name').eq('id', user.id).single();
+    const name = data?.name;
+    
+    if (user.email === email && name === username) {
+        throw new Error("No fields were changed, please update at least one field.");
+    } 
+
+    if (name !== username) {
+        await updateUsername(username);
+    }
+     
+    if (user.email !== email) {
+        await updateEmail(email);
+        return true;  
+    }
+
+    return false;  
 }
 
 export async function updatePassword(formData: FormData) {

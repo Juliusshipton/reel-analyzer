@@ -5,6 +5,7 @@ import { updateUserInfo, updatePassword } from "@/lib/settings/actions";
 
 export function AccountSettings({ userEmail, userName } : { userEmail?: string, userName?: string, }) {
     const [editMode, setEditMode] = useState(false);
+    const [confirmMessage, setConfirmMessage] = useState(false);
     const [passwordWindow, setPasswordWindow] = useState(false);
     const [isInfoPending, startInfoTransition] = useTransition();
     const [infoError, setInfoError] = useState<string | null>(null);
@@ -14,7 +15,8 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
     const submitUserInfo = (formData: FormData) => {
         startInfoTransition(async () => {
             try {
-                await updateUserInfo(formData);
+                const updatedEmail = await updateUserInfo(formData);
+                if (updatedEmail) { setConfirmMessage(true); }
                 setEditMode(false);
             } catch (e) {
                 setInfoError(e instanceof Error ? e.message : "Error");
@@ -48,7 +50,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                     </div>
                     <button
                         type="button"
-                        onClick={() => { setEditMode(true); setInfoError(null); }}
+                        onClick={() => { setEditMode(true); setInfoError(null); setConfirmMessage(false); }}
                         disabled={editMode}
                         className="h-9 rounded-md border border-zinc-300 px-3 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                     >
@@ -81,12 +83,14 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                             </div>
 
                             {(infoError) && (
-                                <p
-                                    role="alert"
-                                    className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                                >
-                                    {infoError}
-                                </p>
+                                <div className="mt-2">
+                                    <p
+                                        role="alert"
+                                        className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                                    >
+                                        {infoError}
+                                    </p>
+                                </div>
                             )}
 
                             <div className="flex justify-end gap-2 pt-2">
@@ -117,6 +121,13 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                             <span className="py-2 text-sm font-bold text-zinc-700 dark:text-zinc-300">Email Address</span>
                             <span className="py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">{userEmail}</span>
                         </div>
+                        {confirmMessage && (
+                            <div className="flex items-center justify-center">
+                                <p className="rounded-md bg-gray-200 px-3 py-2 text-sm text-gray-700 dark:bg-gray-950/50 dark:text-gray-400">
+                                    An email request has been sent, please confirm new email address to see change in user settings.
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
             </section>
@@ -124,7 +135,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
             <div className="flex flex-wrap items-center gap-4">
                 <button
                     type="button"
-                    onClick={() => { setPasswordWindow(true); setPasswordError(null); }}
+                    onClick={() => { setPasswordWindow(true); setPasswordError(null); setConfirmMessage(false); }}
                     className="rounded-xl bg-red-600 px-6 py-3 font-semibold text-white transition hover:bg-red-700"
                 >
                     Change Password
