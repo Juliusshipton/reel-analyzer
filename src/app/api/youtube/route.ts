@@ -149,7 +149,8 @@ async function formatVideoData(id: string) {
         thumbnail: video.snippet.thumbnails.high?.url ?? "",
         views: video.statistics?.viewCount ?? null,
         likes: video.statistics?.likeCount ?? null,
-        comments: video.statistics?.commentCount ?? null
+        comments: video.statistics?.commentCount ?? null,
+        publishedAt: video.snippet.publishedAt ?? null
     };
 
     return videoFormatted;
