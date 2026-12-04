@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS public.automated_search_results (
     views bigint,
     likes bigint,
     comments bigint,
+    published_at timestamptz,
     stored_at timestamptz NOT NULL DEFAULT now()
 );
 

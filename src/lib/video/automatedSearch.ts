@@ -168,6 +168,7 @@ export async function runAutomatedSearch(
           likes: video.likes,
           comments: video.comments,
           stored_at: receivedAt,
+          published_at: video.publishedAt
         })),
       );
 
