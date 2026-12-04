@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { headers } from "next/headers";
 
 /**
  * To enable current password verification for updatePassword, do the following in Supabase:
@@ -43,7 +44,7 @@ async function updateEmail( userEmail: string ) {
     if (error) {
         throw new Error(`Unable to update user email: ${error.message}`);
     } 
-}
+};
 
 export async function updateUserInfo(formData: FormData) {
     const username = String(formData.get("username") || "").trim();
@@ -76,7 +77,7 @@ export async function updateUserInfo(formData: FormData) {
     }
 
     return false;  
-}
+};
 
 export async function updatePassword(formData: FormData) {
     const verifyPassword = String(formData.get("oldPassword") ?? "").trim();
@@ -100,4 +101,53 @@ export async function updatePassword(formData: FormData) {
     if (error) {
         throw new Error(error.message);
     }
-}
+};
+
+export async function resetPassword(formData: FormData) {
+    const password = String(formData.get("password") ?? "").trim();
+    const confirmPassword = String(formData.get("confirmPassword") ?? "").trim();
+
+    if (!password || !confirmPassword) {
+        throw new Error("All fields required.");
+    }
+    if (password !== confirmPassword) {
+        throw new Error("New passwords do not match.");
+    }
+
+    const { supabase } = await getAuthClient();
+
+    // TODO: Fix auth bug
+    const { error } = await supabase.auth.updateUser({
+        password: password
+    });
+
+    if (error) {
+        throw new Error(error.message);
+    }
+};
+
+export async function requestReset(email: string) {
+    if (!email) {
+        throw new Error("Email required.");
+    }
+
+    const origin = (await headers()).get("origin");
+      if (!origin) {
+        return {
+          error: "Unable to determine the confirmation URL. Please try again.",
+        };
+      }
+    
+    const { supabase } = await getAuthClient();
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+        email,
+        {
+            redirectTo: new URL("/reset-password", origin).toString(),
+        }
+    );
+
+    if (error) {
+        throw new Error(error.message);
+    }
+};

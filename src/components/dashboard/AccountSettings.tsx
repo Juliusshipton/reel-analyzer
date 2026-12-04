@@ -1,16 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateUserInfo, updatePassword } from "@/lib/settings/actions";
+import { updateUserInfo, updatePassword, requestReset } from "@/lib/settings/actions";
 
 export function AccountSettings({ userEmail, userName } : { userEmail?: string, userName?: string, }) {
     const [editMode, setEditMode] = useState(false);
     const [confirmMessage, setConfirmMessage] = useState(false);
     const [passwordWindow, setPasswordWindow] = useState(false);
+    const [resetWindow, setResetWindow] = useState(false);
     const [isInfoPending, startInfoTransition] = useTransition();
     const [infoError, setInfoError] = useState<string | null>(null);
     const [isPasswordPending, startPasswordTransition] = useTransition();
     const [passwordError, setPasswordError] = useState<string | null>(null);
+    const [isResetPending, startResetTransition] = useTransition();
+    const [resetError, setResetError] = useState<string | null>(null);
 
     const submitUserInfo = (formData: FormData) => {
         startInfoTransition(async () => {
@@ -35,8 +38,15 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
         })
     }
 
-    const forgotPassword = () => {
-        // TODO: implement (Task 168)
+    const forgotPassword = () => { 
+        startResetTransition(async () => {
+            try {
+                await requestReset(String(userEmail ?? "").trim());
+                setResetWindow(false);
+            } catch (e) {
+                setResetError(e instanceof Error ? e.message : "Error");
+            }
+        })
     }
 
     return (
@@ -183,7 +193,7 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                             <div className="flex items-center justify-between w-full pt-2">
                                 <button 
                                     type="button"
-                                    onClick={forgotPassword}
+                                    onClick={() => { setResetWindow(true), setPasswordWindow(false); setResetError(null); }}
                                     className="text-sm font-medium text-blue-600 hover:text-blue-500 hover:underline cursor-default focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
                                 >
                                     Forgot password?
@@ -206,6 +216,47 @@ export function AccountSettings({ userEmail, userName } : { userEmail?: string, 
                                 </div>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {resetWindow && (
+                <div className="fixed inset-0 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-md space-y-3 rounded-xl bg-white p-6 dark:bg-zinc-950">
+                        <h3 className="text-l text-zinc-900 dark:text-zinc-50 text-center font-bold">
+                            Reset Password
+                        </h3>
+                        <div>
+                            <p className="text-sm">
+                                Password reset information will be sent to <strong>{userEmail}</strong>.
+                            </p>
+                        </div>
+                        {(resetError) && (
+                            <p
+                            role="alert"
+                            className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                            >
+                                {resetError}
+                            </p>
+                        )}
+
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setResetWindow(false)}
+                                className="h-9 rounded-md border border-zinc-300 px-3 text-sm dark:border-zinc-700 dark:text-zinc-300"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => forgotPassword()}
+                                disabled={isResetPending}
+                                className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
+                            >
+                                {isResetPending ? "Sending email..." : "Reset Password"}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
