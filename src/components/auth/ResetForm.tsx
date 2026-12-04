@@ -1,24 +1,36 @@
 "use client"
 
-import { useState, useTransition } from 'react';
-import { resetPassword } from "@/lib/settings/actions";
+import { useState } from 'react';
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 
 export function ResetForm() {
     const [isComplete, setIsComplete] = useState(false);
-    const [isResetPending, startResetTransition] = useTransition();
     const [resetError, setResetError] = useState<string | null>(null);
 
+    const supabase = createClient();
 
-    const requestReset = (formData: FormData) => {
-        startResetTransition(async () => {
-            try {
-                await resetPassword(formData);
-                setIsComplete(true);
-            } catch (e) {
-                setResetError(e instanceof Error ? e.message : "Error");
-            }
-        })
-    }
+    const resetPassword = async (formData: FormData) => {
+        const newPassword = String(formData.get("password") ?? "").trim();
+        const confirmPassword = String(formData.get("confirmPassword") ?? "").trim();
+    
+        if (!newPassword || !confirmPassword) {
+            setResetError("All fields required.");
+        }
+        if (newPassword !== confirmPassword) {
+            setResetError("New passwords do not match.");
+        }
+    
+        const { error } = await supabase.auth.updateUser({
+            password: newPassword
+        });
+    
+        if (error) {
+            setResetError(error.message);
+        }
+
+        setIsComplete(true);
+    };
 
     return (
         <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
@@ -32,7 +44,7 @@ export function ResetForm() {
             </div>
             {!isComplete && (
                 <form
-                    action={requestReset}
+                    action={resetPassword}
                     className="space-y-4"
                 >
                     <Field
@@ -59,14 +71,21 @@ export function ResetForm() {
 
                     <button
                         type="submit"
-                        disabled={isResetPending}
                         className="flex h-10 w-full items-center justify-center rounded-md bg-zinc-900 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
                     >
-                        {isResetPending ? "Saving..." : "Reset Password"}
+                        Reset Password
                     </button>
                 </form>
             )}
-            {/** TODO: Add "back to login" button */}
+            <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                Don't need to reset your password?{" "}
+                <Link
+                    href="/"
+                    className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                >
+                    Sign in
+                </Link>
+            </p>
         </div>
     )
 };
