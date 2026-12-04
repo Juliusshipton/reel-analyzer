@@ -136,6 +136,18 @@ export function AuthForm({
         </button>
       </form>
 
+      {mode === "signIn" && (
+        <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+          Forgot your password?{" "}
+          <Link
+            href="/forgot-password"
+            className="font-medium text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            Click here to reset
+          </Link>
+        </p>
+      )}
+
       {mode === "signUp" && (
         <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
           Already have an account?{" "}
