@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS public.automated_search_results (
     views bigint,
     likes bigint,
     comments bigint,
+    published_at timestamptz,
     stored_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -100,3 +101,9 @@ $$;
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;
+
+CREATE POLICY automated_search_results_read
+ON public.automated_search_results
+FOR SELECT
+TO authenticated
+USING (true);
