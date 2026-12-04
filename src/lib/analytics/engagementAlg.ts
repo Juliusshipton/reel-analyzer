@@ -124,11 +124,13 @@ export function analyzeVideos<T extends EngagementInput>(
     const recentVideos = filterRecentVideos(videos, now)
     const eligibleVideos = filterEligibleVideos(recentVideos);
 
-    return eligibleVideos
+    const analyzedVideos = eligibleVideos
         .map(video => ({
             ...video,
             ...calculateEngagement(video, now)
         }));
+
+    return rankVideos(analyzedVideos);
 }
 
 /**
@@ -169,4 +171,18 @@ export function filterRecentVideos<T extends EngagementInput>(
         calculateVideoAge(video.publishedOn, now)
             <= MAX_VIDEO_AGE_DAYS
     );
+}
+
+/**
+ * Function that sorts then assigns a value to each video based on how it ranks
+ */
+export function rankVideos<T extends EngagementResult>(
+    videos: T[]
+): (T & { relativeRank: number })[] {
+    return [...videos]
+        .sort((a, b) => b.trendingScore - a.trendingScore)
+        .map((video, index) => ({
+            ...video,
+            relativeRank: index + 1
+        }));
 }
