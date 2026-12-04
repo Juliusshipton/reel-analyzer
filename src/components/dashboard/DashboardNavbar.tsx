@@ -14,8 +14,11 @@ const navigationItems = [
   { label: "Automated Search", href: "/dashboard/automated-searches" }
 ];
 
-export default function DashboardNavbar() {
+export default function DashboardNavbar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
+  const visibleNavigationItems = navigationItems.filter(
+    (item) => isAdmin || item.href !== "/dashboard/automated-searches",
+  );
 
   return (
     <nav className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -26,7 +29,7 @@ export default function DashboardNavbar() {
         </h1>
 
         <div className="flex items-center gap-2">
-          {navigationItems.map((item) => {
+          {visibleNavigationItems.map((item) => {
             const isActive =
               pathname === item.href ||
               (item.href !== "/dashboard" &&

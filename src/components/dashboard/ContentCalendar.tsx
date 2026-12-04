@@ -8,7 +8,10 @@ import { EVENT_FIELDS } from "@/lib/calendar/fields";
 import { addCalendarEvent, deleteCalendarEvent, updateCalendarEvent } from "@/lib/calendar/actions";
 import { buildCalendarIcs, icsFilename } from "@/lib/calendar/ics";
 
-export function ContentCalendar({ events }: { events: CalendarEvent[] }) {
+// events defaults to an empty list so a caller that renders the calendar
+// without data gets an empty calendar rather than a crash. The dashboard
+// always passes events; the tab pages and tests do not always.
+export function ContentCalendar({ events = [] }: { events?: CalendarEvent[] }) {
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [selectedEvent, setSelectedEvent] = useState<CalendarEvent>({ id: "-1", eventDate: new Date(), title: "", description: "" });
     const [openInfo, setOpenInfo] = useState(false);

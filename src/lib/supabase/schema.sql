@@ -13,6 +13,13 @@ CREATE TABLE public.users (
                               created_at timestamptz DEFAULT now()
 );
 
+CREATE TABLE public.user_roles (
+                                   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+                                   role text NOT NULL DEFAULT 'User'
+                                       CHECK (role IN ('Admin', 'User')),
+                                   created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE public.user_surveys (
                                      user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
                                      content_type text NOT NULL,
@@ -138,6 +145,7 @@ CREATE INDEX idx_research_video_tags_tag_id ON public.research_video_tags(tag_id
 -- Enable RLS on every table exposed through the public schema.
 -- Policies keep user data private; shared research data is server-only.
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_surveys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_channels ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_videos ENABLE ROW LEVEL SECURITY;
@@ -151,6 +159,31 @@ ALTER TABLE public.research_video_features ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_video_tags ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.research_video_tags ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.user_roles FROM anon, authenticated;
+GRANT SELECT ON TABLE public.user_roles TO authenticated;
+
+CREATE POLICY user_roles_select_own ON public.user_roles
+    FOR SELECT TO authenticated
+    USING (user_id = (select auth.uid()));
+
+CREATE FUNCTION public.is_admin()
+    RETURNS boolean
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.user_roles
+        WHERE user_id = (select auth.uid())
+          AND role = 'Admin'
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 CREATE POLICY users_own_rows ON public.users
     FOR ALL TO authenticated
@@ -192,18 +225,18 @@ CREATE POLICY user_video_statistics_own_rows ON public.user_video_statistics
         WHERE v.id = user_video_id AND v.user_id = (select auth.uid())
     ));
 
-CREATE POLICY automated_search_configs_authenticated_read ON public.automated_search_configs
+CREATE POLICY automated_search_configs_admin_read ON public.automated_search_configs
     FOR SELECT TO authenticated
-    USING (true);
+    USING (public.is_admin());
 
-CREATE POLICY automated_search_configs_authenticated_insert ON public.automated_search_configs
+CREATE POLICY automated_search_configs_admin_insert ON public.automated_search_configs
     FOR INSERT TO authenticated
-    WITH CHECK (true);
+    WITH CHECK (public.is_admin());
 
-CREATE POLICY automated_search_configs_authenticated_update ON public.automated_search_configs
+CREATE POLICY automated_search_configs_admin_update ON public.automated_search_configs
     FOR UPDATE TO authenticated
-    USING (true)
-    WITH CHECK (true);
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 CREATE POLICY user_video_tags_own_rows ON public.user_video_tags
     FOR ALL TO authenticated
@@ -254,6 +287,28 @@ CREATE TRIGGER on_auth_user_created
     FOR EACH ROW
     EXECUTE FUNCTION public.handle_new_user();
 
+CREATE FUNCTION public.handle_new_user_role()
+    RETURNS trigger
+    LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    INSERT INTO public.user_roles (user_id, role)
+    VALUES (NEW.id, 'User')
+    ON CONFLICT (user_id) DO NOTHING;
+
+    RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.handle_new_user_role() FROM PUBLIC;
+
+CREATE TRIGGER on_auth_user_role_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW
+    EXECUTE FUNCTION public.handle_new_user_role();
+
 -- Backfill accounts that signed up before the trigger existed.
 -- Without this, anyone already using the dashboard still has no
 -- public.users row.
@@ -266,5 +321,10 @@ SELECT
     )
 FROM auth.users u
     ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role)
+SELECT id, 'User'
+FROM auth.users
+    ON CONFLICT (user_id) DO NOTHING;
 
 COMMIT;
