@@ -61,7 +61,7 @@ export function calculateEngagement(
     return {
         engagementRate,
         weightedEngagementScore,
-        trendingScore: 0,
+        trendingScore,
         recencyMultiplier
     };
 }
