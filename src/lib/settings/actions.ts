@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { headers } from "next/headers";
+import { refresh } from "next/cache";
 
 async function getAuthClient() {
     const supabase = await createClient();
@@ -25,8 +26,7 @@ async function updateUsername( username: string ) {
     
     if (error) {
         throw new Error(`Unable to update username: ${error.message}`);
-    } 
-    
+    }
 };
 
 async function updateEmail( userEmail: string ) {
@@ -68,9 +68,11 @@ export async function updateUserInfo(formData: FormData) {
      
     if (user.email !== email) {
         await updateEmail(email);
+        refresh();
         return true;  
     }
 
+    refresh();
     return false;  
 };
 

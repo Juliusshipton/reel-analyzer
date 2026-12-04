@@ -14,7 +14,6 @@ In the Supabase dashboard:
 1. Enable email/password authentication under **Authentication → Sign In / Providers**.
 2. To enable Google sign-in, enable the Google provider and add its OAuth client ID and secret. In the Google OAuth client, set the authorized redirect URI to `https://<project-ref>.supabase.co/auth/v1/callback`.
 3. Add your app URLs under **Authentication → URL Configuration**. Set the Site URL (for local development, `http://localhost:3000`) and add each app callback URL to the redirect URL allow list, including `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/confirm` and your production callback URL.
-4. Enable "Require current password when changing password" under **Dashboard → Authentication → Sign In / Providers → Email**.
 
 With email confirmation enabled, account creation sends a confirmation link and signs the user in after confirmation. New users complete the onboarding survey before reaching the dashboard; returning users who have already submitted it continue to the dashboard.
 
