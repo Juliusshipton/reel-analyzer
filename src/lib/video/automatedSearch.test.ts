@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AutomatedSearch } from "@/lib/video/automatedSearch";
 
-const { mockCreateClient, mockCreateAdminClient } = vi.hoisted(() => ({
-  mockCreateClient: vi.fn(),
-  mockCreateAdminClient: vi.fn(),
-}));
+const { mockCreateClient, mockCreateAdminClient, mockGetRole } = vi.hoisted(
+  () => ({
+    mockCreateClient: vi.fn(),
+    mockCreateAdminClient: vi.fn(),
+    mockGetRole: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: mockCreateClient }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: mockCreateAdminClient,
 }));
+vi.mock("@/lib/auth/roles", () => ({ getCurrentUserRole: mockGetRole }));
+
+/** Automated search configuration is Admin-only, so default to an Admin. */
+const ADMIN = { user: { id: "user-123" }, role: "Admin" as const };
+const PLAIN_USER = { user: { id: "user-456" }, role: "User" as const };
 
 import {
   AUTOMATED_SEARCHES,
@@ -100,6 +108,7 @@ const VIDEO = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  mockGetRole.mockResolvedValue(ADMIN);
 });
 
 describe("isAutomatedSearchDue", () => {
@@ -242,9 +251,26 @@ describe("isAutomatedSearchDue", () => {
 
 describe("getAutomatedSearches", () => {
   it("refuses a signed-out caller", async () => {
-    stubServerClient({ user: null });
+    mockGetRole.mockResolvedValue(null);
+    stubServerClient();
 
     await expect(getAutomatedSearches()).rejects.toThrow("Unauthorized");
+  });
+
+  it("refuses a signed-in user who is not an Admin", async () => {
+    mockGetRole.mockResolvedValue(PLAIN_USER);
+    stubServerClient();
+
+    await expect(getAutomatedSearches()).rejects.toThrow("Forbidden");
+  });
+
+  it("does not read the table for a non-Admin", async () => {
+    mockGetRole.mockResolvedValue(PLAIN_USER);
+    const { from } = stubServerClient();
+
+    await expect(getAutomatedSearches()).rejects.toThrow();
+
+    expect(from).not.toHaveBeenCalled();
   });
 
   it("reports a failed read with the database message", async () => {
@@ -597,7 +623,8 @@ describe("runEnabledAutomatedSearches", () => {
   });
 
   it("refuses a signed-out caller when it has to load the searches", async () => {
-    stubServerClient({ user: null });
+    mockGetRole.mockResolvedValue(null);
+    stubServerClient();
 
     await expect(runEnabledAutomatedSearches(ORIGIN)).rejects.toThrow(
       "Unauthorized",

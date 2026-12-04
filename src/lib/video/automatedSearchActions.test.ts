@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockCreateClient } = vi.hoisted(() => ({ mockCreateClient: vi.fn() }));
+const { mockCreateClient, mockGetRole } = vi.hoisted(() => ({
+  mockCreateClient: vi.fn(),
+  mockGetRole: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: mockCreateClient }));
+vi.mock("@/lib/auth/roles", () => ({ getCurrentUserRole: mockGetRole }));
+
+/** Saving automated searches is Admin-only, so default to an Admin. */
+const ADMIN = { user: { id: "user-123" }, role: "Admin" as const };
+const PLAIN_USER = { user: { id: "user-456" }, role: "User" as const };
 
 import { saveAutomatedSearches } from "@/lib/video/automatedSearchActions";
 
@@ -46,6 +54,7 @@ const INCOMPLETE = "All four automated searches must be included exactly once.";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockGetRole.mockResolvedValue(ADMIN);
 });
 
 describe("saveAutomatedSearches", () => {
@@ -145,7 +154,8 @@ describe("saveAutomatedSearches", () => {
 
   describe("authentication", () => {
     it("refuses a signed-out caller", async () => {
-      stubSupabase({ user: null });
+      mockGetRole.mockResolvedValue(null);
+      stubSupabase();
 
       expect(await saveAutomatedSearches(validInput())).toEqual({
         error: "You must be signed in to save automated searches.",
@@ -153,7 +163,26 @@ describe("saveAutomatedSearches", () => {
     });
 
     it("writes nothing when signed out", async () => {
-      const { upsert } = stubSupabase({ user: null });
+      mockGetRole.mockResolvedValue(null);
+      const { upsert } = stubSupabase();
+
+      await saveAutomatedSearches(validInput());
+
+      expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it("refuses a signed-in user who is not an Admin", async () => {
+      mockGetRole.mockResolvedValue(PLAIN_USER);
+      stubSupabase();
+
+      expect(await saveAutomatedSearches(validInput())).toEqual({
+        error: "Only Admins can update automated search settings.",
+      });
+    });
+
+    it("writes nothing for a non-Admin", async () => {
+      mockGetRole.mockResolvedValue(PLAIN_USER);
+      const { upsert } = stubSupabase();
 
       await saveAutomatedSearches(validInput());
 
