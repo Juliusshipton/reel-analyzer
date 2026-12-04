@@ -16,9 +16,11 @@ export function ResetForm() {
     
         if (!newPassword || !confirmPassword) {
             setResetError("All fields required.");
+            return;
         }
         if (newPassword !== confirmPassword) {
             setResetError("New passwords do not match.");
+            return;
         }
     
         const { error } = await supabase.auth.updateUser({
@@ -27,6 +29,7 @@ export function ResetForm() {
     
         if (error) {
             setResetError(error.message);
+            return;
         }
 
         setIsComplete(true);
