@@ -21,6 +21,22 @@ With email confirmation enabled, account creation sends a confirmation link and 
 
 The full database schema in `src/lib/supabase/schema.sql` includes the onboarding survey table and its row-level security policy. For an existing Supabase project, run `src/lib/supabase/migrations/20261113_add_user_surveys.sql` in the Supabase SQL Editor to add survey storage.
 
+### User roles and automated search access
+
+The full database schema assigns every new account the `User` role by default. Users can access the dashboard except for Automated Search Settings; only accounts with the `Admin` role can view or change those settings. For an existing Supabase project, run `src/lib/supabase/migrations/20261201_add_user_roles.sql` in the Supabase SQL Editor. This creates default `User` roles for existing accounts and restricts automated-search settings at the database level.
+
+Promote an account to Admin in the Supabase SQL Editor by replacing the email below:
+
+```sql
+UPDATE public.user_roles AS roles
+SET role = 'Admin'
+FROM auth.users AS auth_user
+WHERE roles.user_id = auth_user.id
+  AND auth_user.email = 'admin@example.com';
+```
+
+Role changes are intentionally not available to signed-in users through the application.
+
 ## Getting Started
 
 First, run the development server:

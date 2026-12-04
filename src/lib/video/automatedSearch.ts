@@ -1,4 +1,5 @@
 import type { YouTubeResponse } from "@/types/video";
+import { getCurrentUserRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TOPIC_IDS } from "@/lib/video/topicId";
@@ -69,13 +70,15 @@ export const AUTOMATED_SEARCHES: AutomatedSearch[] = [
 ];
 
 export async function getAutomatedSearches(): Promise<AutomatedSearch[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const identity = await getCurrentUserRole();
+  if (!identity) {
     throw new Error("Unauthorized");
   }
+  if (identity.role !== "Admin") {
+    throw new Error("Forbidden");
+  }
+
+  const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("automated_search_configs")
