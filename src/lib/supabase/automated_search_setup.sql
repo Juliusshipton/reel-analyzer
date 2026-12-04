@@ -24,22 +24,28 @@ DROP POLICY IF EXISTS automated_search_configs_authenticated_insert
     ON public.automated_search_configs;
 DROP POLICY IF EXISTS automated_search_configs_authenticated_update
     ON public.automated_search_configs;
+DROP POLICY IF EXISTS automated_search_configs_admin_read
+    ON public.automated_search_configs;
+DROP POLICY IF EXISTS automated_search_configs_admin_insert
+    ON public.automated_search_configs;
+DROP POLICY IF EXISTS automated_search_configs_admin_update
+    ON public.automated_search_configs;
 
-CREATE POLICY automated_search_configs_authenticated_read
+CREATE POLICY automated_search_configs_admin_read
     ON public.automated_search_configs
     FOR SELECT TO authenticated
-    USING (true);
+    USING (public.is_admin());
 
-CREATE POLICY automated_search_configs_authenticated_insert
+CREATE POLICY automated_search_configs_admin_insert
     ON public.automated_search_configs
     FOR INSERT TO authenticated
-    WITH CHECK (true);
+    WITH CHECK (public.is_admin());
 
-CREATE POLICY automated_search_configs_authenticated_update
+CREATE POLICY automated_search_configs_admin_update
     ON public.automated_search_configs
     FOR UPDATE TO authenticated
-    USING (true)
-    WITH CHECK (true);
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 DO $$
 BEGIN
@@ -67,6 +73,7 @@ CREATE TABLE IF NOT EXISTS public.automated_search_results (
     views bigint,
     likes bigint,
     comments bigint,
+    published_at timestamptz,
     stored_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -94,3 +101,9 @@ $$;
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;
+
+CREATE POLICY automated_search_results_read
+ON public.automated_search_results
+FOR SELECT
+TO authenticated
+USING (true);

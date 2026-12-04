@@ -6,6 +6,7 @@ export interface Video {
   views: string | null;
   likes: string | null;
   comments: string | null;
+  publishedAt: string | null;
 }
 
 export interface YouTubeResponse {
