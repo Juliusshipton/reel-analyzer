@@ -95,3 +95,9 @@ $$;
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;
+
+CREATE POLICY automated_search_results_read
+ON public.automated_search_results
+FOR SELECT
+TO authenticated
+USING (true);
